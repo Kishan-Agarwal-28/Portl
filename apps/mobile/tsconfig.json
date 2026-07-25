@@ -1,0 +1,24 @@
+{
+  "extends": ["expo/tsconfig.base", "@repo/typescript-config/expo.json"],
+  "compilerOptions": {
+    "types":["node"],
+    "strict": true,
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ],
+      "@/assets/*": [
+        "./assets/*"
+      ]
+    }
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
+  ],
+   "references": [
+    { "path": "../server" } 
+  ]
+}

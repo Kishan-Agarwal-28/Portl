@@ -1,0 +1,539 @@
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Better Auth Models ───────────────────────────────────────────────────────
+
+model User {
+  id            String       @id
+  name          String
+  email         String       @unique
+  emailVerified Boolean      @default(false)
+  image         String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  members       Member[]
+  invitations   Invitation[]
+
+  emailVerificationRetryCount Int       @default(0)
+  lastVerificationEmailSentAt DateTime?
+
+  @@map("user")
+}
+
+model Session {
+  id                   String   @id
+  expiresAt            DateTime
+  token                String   @unique
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  ipAddress            String?
+  userAgent            String?
+  userId               String
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activeOrganizationId String?
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model Jwks {
+  id         String    @id
+  publicKey  String
+  privateKey String
+  createdAt  DateTime
+  expiresAt  DateTime?
+
+  @@map("jwks")
+}
+
+// ─── Society / Org ────────────────────────────────────────────────────────────
+
+model Organization {
+  id                String             @id
+  name              String
+  slug              String             @unique
+  logo              String?
+  createdAt         DateTime
+  metadata          String?
+  address           String
+  city              String
+  state             String
+  pincode           String
+  totalFlats        String
+  registrationNo    String
+  contactEmail      String             @default("")
+  contactPhone      String
+  members           Member[]
+  invitations       Invitation[]
+  organizationRoles OrganizationRole[]
+  towers            Tower[]
+  amenities         Amenity[]
+  notices           Notice[]
+  polls             Poll[]
+  helpdesk          HelpdeskTicket[]
+  bills             Bill[]
+  staff             Staff[]
+
+  visitors Visitor[]
+  flats    Flat[]
+
+  @@map("organization")
+}
+
+model OrganizationRole {
+  id             String       @id
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  role           String
+  permission     String
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime?    @updatedAt
+  color          String?      @default("#6366f1")
+
+  @@index([organizationId])
+  @@index([role])
+  @@map("organizationRole")
+}
+
+model Member {
+  id             String       @id
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           String       @default("member")
+  createdAt      DateTime
+  // Which flat this member lives in (null for admins, guards, staff accounts)
+  flatId         String?
+  flat           Flat?        @relation(fields: [flatId], references: [id], onDelete: SetNull)
+
+  // Back-relations
+  visitorsRequested Visitor[]        @relation("VisitorRequestedBy")
+  visitorsApproved  Visitor[]        @relation("VisitorApprovedBy")
+  visitorLogs       VisitorLog[]
+  noticesCreated    Notice[]
+  pollsCreated      Poll[]
+  pollVotes         PollVote[]
+  ticketsRaised     HelpdeskTicket[] @relation("TicketRaisedBy")
+  ticketsAssigned   HelpdeskTicket[] @relation("TicketAssignedTo")
+  ticketComments    TicketComment[]
+  amenityBookings   AmenityBooking[]
+  billsCreated      Bill[]
+  payments          Payment[]
+
+  @@index([organizationId])
+  @@index([userId])
+  @@index([flatId])
+  @@map("member")
+}
+
+model Invitation {
+  id             String       @id
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email          String
+  role           String?
+  status         String       @default("pending")
+  expiresAt      DateTime
+  createdAt      DateTime     @default(now())
+  inviterId      String
+  user           User         @relation(fields: [inviterId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([email])
+  @@map("invitation")
+}
+
+// ─── Society Structure ────────────────────────────────────────────────────────
+
+model Tower {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String // "Tower A", "Block 1", "Wing B"
+  totalFloors    Int
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  flats          Flat[]
+
+  @@index([organizationId])
+  @@map("tower")
+}
+
+model Flat {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  towerId        String
+  tower          Tower        @relation(fields: [towerId], references: [id], onDelete: Cascade)
+  flatNumber     String // "101", "A-201"
+  floor          Int
+  // vacant | occupied
+  status         String       @default("vacant")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  members         Member[]
+  visitors        Visitor[]
+  helpdesk        HelpdeskTicket[]
+  amenityBookings AmenityBooking[]
+  billLineItems   BillLineItem[]
+  payments        Payment[]
+
+  @@unique([towerId, flatNumber])
+  @@index([organizationId])
+  @@index([towerId])
+  @@map("flat")
+}
+
+// ─── Visitor Management ───────────────────────────────────────────────────────
+
+model Visitor {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  flatId         String
+  flat           Flat         @relation(fields: [flatId], references: [id], onDelete: Cascade)
+
+  // who raised this — resident (pre-approval) or guard (walk-in)
+  requestedById String
+  requestedBy   Member  @relation("VisitorRequestedBy", fields: [requestedById], references: [id])
+  approvedById  String?
+  approvedBy    Member? @relation("VisitorApprovedBy", fields: [approvedById], references: [id])
+
+  name    String
+  phone   String?
+  // guest | delivery | cab | service
+  type    String  @default("guest")
+  purpose String?
+
+  // pending | approved | rejected | expired
+  status String @default("pending")
+
+  // QR code fields — token is stored, guard scans to get this visitorId
+  qrToken     String?   @unique
+  qrExpiresAt DateTime?
+
+  approvedAt DateTime?
+  entryAt    DateTime?
+  exitAt     DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  logs VisitorLog[]
+
+  @@index([organizationId])
+  @@index([flatId])
+  @@index([qrToken])
+  @@map("visitor")
+}
+
+model VisitorLog {
+  id        String   @id @default(cuid())
+  visitorId String
+  visitor   Visitor  @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+  // guard who scanned / took action
+  guardId   String
+  guard     Member   @relation(fields: [guardId], references: [id])
+  // entry | exit | approved | rejected
+  action    String
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([visitorId])
+  @@index([guardId])
+  @@map("visitor_log")
+}
+
+// ─── Amenities ────────────────────────────────────────────────────────────────
+
+model Amenity {
+  id             String           @id @default(cuid())
+  organizationId String
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String // "Swimming Pool", "Clubhouse", "Gym"
+  description    String?
+  capacity       Int?
+  openTime       String? // "06:00"
+  closeTime      String? // "22:00"
+  slotDuration   Int? // minutes per slot
+  pricePerSlot   Decimal?
+  // active | inactive | maintenance
+  status         String           @default("active")
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  bookings       AmenityBooking[]
+
+  @@index([organizationId])
+  @@map("amenity")
+}
+
+model AmenityBooking {
+  id         String   @id @default(cuid())
+  amenityId  String
+  amenity    Amenity  @relation(fields: [amenityId], references: [id], onDelete: Cascade)
+  flatId     String
+  flat       Flat     @relation(fields: [flatId], references: [id])
+  bookedById String
+  bookedBy   Member   @relation(fields: [bookedById], references: [id])
+  date       DateTime
+  startTime  String // "09:00"
+  endTime    String // "10:00"
+  // confirmed | cancelled
+  status     String   @default("confirmed")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([amenityId])
+  @@index([flatId])
+  @@map("amenity_booking")
+}
+
+// ─── Notices ──────────────────────────────────────────────────────────────────
+
+model Notice {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdById    String
+  createdBy      Member       @relation(fields: [createdById], references: [id])
+  title          String
+  content        String
+  // general | maintenance | event | emergency
+  category       String       @default("general")
+  isPinned       Boolean      @default(false)
+  publishedAt    DateTime?
+  expiresAt      DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId])
+  @@map("notice")
+}
+
+// ─── Polls ────────────────────────────────────────────────────────────────────
+
+model Poll {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdById    String
+  createdBy      Member       @relation(fields: [createdById], references: [id])
+  title          String
+  description    String?
+  isMultiChoice  Boolean      @default(false)
+  endsAt         DateTime?
+  // active | closed
+  status         String       @default("active")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  options PollOption[]
+  votes   PollVote[]
+
+  @@index([organizationId])
+  @@map("poll")
+}
+
+model PollOption {
+  id        String     @id @default(cuid())
+  pollId    String
+  poll      Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  text      String
+  createdAt DateTime   @default(now())
+  votes     PollVote[]
+
+  @@index([pollId])
+  @@map("poll_option")
+}
+
+model PollVote {
+  id        String     @id @default(cuid())
+  pollId    String
+  poll      Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  optionId  String
+  option    PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  memberId  String
+  member    Member     @relation(fields: [memberId], references: [id])
+  createdAt DateTime   @default(now())
+
+  // one vote per option per member, but multiple rows allowed for multi-choice
+  @@unique([pollId, optionId, memberId])
+  @@index([pollId])
+  @@map("poll_vote")
+}
+
+// ─── Helpdesk ─────────────────────────────────────────────────────────────────
+
+model HelpdeskTicket {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  flatId         String
+  flat           Flat         @relation(fields: [flatId], references: [id])
+  raisedById     String
+  raisedBy       Member       @relation("TicketRaisedBy", fields: [raisedById], references: [id])
+  assignedToId   String?
+  assignedTo     Member?      @relation("TicketAssignedTo", fields: [assignedToId], references: [id])
+  title          String
+  description    String
+  // plumbing | electrical | security | housekeeping | general
+  category       String       @default("general")
+  // low | medium | high | urgent
+  priority       String       @default("medium")
+  // open | in_progress | resolved | closed
+  status         String       @default("open")
+  resolvedAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  comments TicketComment[]
+
+  @@index([organizationId])
+  @@index([flatId])
+  @@index([raisedById])
+  @@map("helpdesk_ticket")
+}
+
+model TicketComment {
+  id        String         @id @default(cuid())
+  ticketId  String
+  ticket    HelpdeskTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  memberId  String
+  member    Member         @relation(fields: [memberId], references: [id])
+  content   String
+  createdAt DateTime       @default(now())
+
+  @@index([ticketId])
+  @@map("ticket_comment")
+}
+
+// ─── Billing ──────────────────────────────────────────────────────────────────
+
+model Bill {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdById    String
+  createdBy      Member       @relation(fields: [createdById], references: [id])
+  title          String
+  description    String?
+  // maintenance | utility | special
+  type           String       @default("maintenance")
+  dueDate        DateTime
+  // evenly split total amount across selected flats
+  totalAmount    Decimal?
+  // role_based | per_flat | custom — determines split strategy
+  splitStrategy  String       @default("evenly")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  lineItems BillLineItem[]
+  payments  Payment[]
+
+  @@index([organizationId])
+  @@map("bill")
+}
+
+// One row per flat per bill — amount is the flat's share
+
+model BillLineItem {
+  id        String    @id @default(cuid())
+  billId    String
+  bill      Bill      @relation(fields: [billId], references: [id], onDelete: Cascade)
+  flatId    String
+  flat      Flat      @relation(fields: [flatId], references: [id])
+  amount    Decimal
+  // unpaid | paid
+  status    String    @default("unpaid")
+  dueDate   DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([billId, flatId])
+  @@index([billId])
+  @@index([flatId])
+  @@map("bill_line_item")
+}
+
+model Payment {
+  id            String   @id @default(cuid())
+  billId        String
+  bill          Bill     @relation(fields: [billId], references: [id])
+  flatId        String
+  flat          Flat     @relation(fields: [flatId], references: [id])
+  paidById      String
+  paidBy        Member   @relation(fields: [paidById], references: [id])
+  amount        Decimal
+  // upi | card | cash | netbanking
+  method        String?
+  transactionId String?
+  paidAt        DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  @@index([billId])
+  @@index([flatId])
+  @@map("payment")
+}
+
+// ─── Staff / Service Providers ────────────────────────────────────────────────
+
+model Staff {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  // security | housekeeping | maintenance | plumber | electrician | etc.
+  role           String
+  phone          String?
+  email          String?
+  photo          String?
+  isActive       Boolean      @default(true)
+  startDate      DateTime?
+  endDate        DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId])
+  @@map("staff")
+}

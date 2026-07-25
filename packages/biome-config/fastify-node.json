@@ -1,0 +1,85 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.3.8/schema.json",
+	"root": false,
+	"vcs": {
+		"enabled": true,
+		"clientKind": "git",
+		"useIgnoreFile": true
+	},
+	"files": {
+		"ignoreUnknown": true,
+		"includes": ["**", "!!**/dist", "!!**/build", "!!**/coverage"]
+	},
+	"formatter": {
+		"enabled": true,
+		"indentStyle": "tab"
+	},
+	"linter": {
+		"enabled": true,
+		"rules": {
+			"recommended": true,
+			"correctness": {
+				"noChildrenProp": "error",
+				"useExhaustiveDependencies": "warn",
+				"useHookAtTopLevel": "error",
+				"useJsxKeyInIterable": "error",
+				"noCommonJs": "off"
+			},
+			"style": {
+				"useBlockStatements": "off"
+			},
+			"suspicious": {
+				"noCommentText": "error",
+				"noDuplicateJsxProps": "error",
+				"noUnknownAtRules": "off"
+			}
+		}
+	},
+	"javascript": {
+		"formatter": {
+			"quoteStyle": "double"
+		},
+		"globals": [
+			"AbortController",
+			"AbortSignal",
+			"Blob",
+			"Buffer",
+			"FormData",
+			"Headers",
+			"Request",
+			"Response",
+			"TextDecoder",
+			"TextEncoder",
+			"URL",
+			"URLSearchParams",
+			"__dirname",
+			"__filename",
+			"atob",
+			"btoa",
+			"clearImmediate",
+			"clearInterval",
+			"clearTimeout",
+			"console",
+			"exports",
+			"fetch",
+			"global",
+			"globalThis",
+			"module",
+			"performance",
+			"process",
+			"queueMicrotask",
+			"setImmediate",
+			"setInterval",
+			"setTimeout",
+			"structuredClone"
+		]
+	},
+	"assist": {
+		"enabled": true,
+		"actions": {
+			"source": {
+				"organizeImports": "on"
+			}
+		}
+	}
+}

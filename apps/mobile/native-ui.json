@@ -1,0 +1,27 @@
+{
+  "$schema": "https://nativeui.qzz.io/schema.json",
+  "typescript": true,
+  "outputDir": "src/components/ui",
+  "expoRunner": "pnpm",
+  "baseDependencies": [
+    "react-native-reanimated",
+    "react-native-worklets",
+    "@rn-primitives/portal"
+  ],
+  "components": [
+    "avatar",
+    "badge",
+    "button",
+    "button-group",
+    "card",
+    "input",
+    "lib-theme",
+    "lib-use-styles",
+    "progress",
+    "separator",
+    "skeleton",
+    "sonner",
+    "switch",
+    "typography"
+  ]
+}

@@ -6,7 +6,7 @@ import type { AppRouter } from '@repo/server/src/routes'
 import { authClient } from './auth-client'
 
 const link = new RPCLink({
-  url: 'https://80e3-2409-40e5-116b-d2e9-4474-dd63-9bf9-f5a8.ngrok-free.app/rpc',
+  url: 'https://7e92-115-240-90-130.ngrok-free.app/rpc',
 
   headers: () => {
       const cookies = authClient.getCookie(); 

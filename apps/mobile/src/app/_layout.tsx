@@ -20,15 +20,15 @@ function Layout() {
 const [hasOnboarded] = useState<boolean>(() => Boolean(storage.getBoolean("hasOnboarded")));
 console.log("hydrated", hydrated, "authenticated", authenticated, "hasOnboarded", hasOnboarded,storage.getBoolean("hasOnboarded"));
  useEffect(() => {
-  // if (!hydrated) return;
-  //   if (!authenticated) {
-  //     router.replace("/(auth)/sign-in");
-  //   } else if (!hasOnboarded) {
-  //     router.replace("/(onboarding)/(society)");
-  //   } else {
-  //     router.replace("/(admin)/(tabs)");
-  //   }
-  router.replace("/(guard)/(tabs)")
+  if (!hydrated) return;
+    if (!authenticated) {
+      router.replace("/(auth)/sign-in");
+    } else if (!hasOnboarded) {
+      router.replace("/(onboarding)/(society)");
+    } else {
+      router.replace("/(admin)/(tabs)");
+    }
+  // router.replace("/(guard)/(tabs)")
   }, [authenticated, hasOnboarded,hydrated]);
 
   return (
@@ -42,7 +42,7 @@ console.log("hydrated", hydrated, "authenticated", authenticated, "hasOnboarded"
         headerShown: false,
       }}
       >
-           <Stack.Screen name="(guard)" />
+           {/* <Stack.Screen name="(guard)" /> */}
        <Stack.Protected guard={!authenticated}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
